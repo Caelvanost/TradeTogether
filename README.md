@@ -1,110 +1,80 @@
-# TradeTogether v0.12.5-strpm
+# TradeTogether 0.14.0-strpm-inventory
 
-STR Plugin Messaging edition of TradeTogether for Skyrim Together Reborn.
+TradeTogether est un plugin SKSE permettant à deux joueurs de Skyrim Together Reborn d'échanger des objets et de l'or à travers une interface d'offre, de validation et de double confirmation.
 
-## Requirements
+La branche de développement actuelle utilise exclusivement STR Plugin Messaging API (STRPM) pour la messagerie et le Proxy Resolver, puis le STRPM Inventory Bridge v2 pour le transfert canonique des instances d'inventaire.
 
-- Skyrim Special Edition / Anniversary Edition
-- SKSE
-- Skyrim Together Reborn
-- STR Plugin Messaging API with Proxy Resolver support
-- The same TradeTogether build on every player
-- SkyUI for the optional MCM
+> État : développement expérimental. Les objets standards et améliorés ont été validés en jeu sur deux clients. Le dernier problème actif concerne le transfert d'un objet renommé : avec STRPM 0.11.5, l'objet était transféré mais perdait la majuscule initiale et le transfert se terminait par un transport error. STRPM 0.11.6 contient un correctif candidat qui n'était pas encore revalidé au moment de la restructuration. Voir docs/STATUS.md et docs/KNOWN_ISSUES.md.
 
-TradeTogether itself opens no UDP socket and requires no TradeTogether-specific port forwarding.
+## Fonctionnalités
 
-## Trade flow
+- demande de commerce ciblant uniquement un proxy joueur STR connecté ;
+- Accept / Decline, composition des offres, Ready / Modify et confirmation finale des deux joueurs ;
+- échange d'objets, d'or, échange mixte et cadeau unidirectionnel ;
+- protocole d'offre TTNET|v2| avec description exacte de l'instance sélectionnée ;
+- transfert final par STRPM Inventory Bridge ;
+- support des métadonnées prévues par le bridge : tempering/health, charge, enchantement, poison, âme, nom personnalisé, ownership/rank et CannotWear ;
+- rejet des objets de quête et des instances ambiguës/non représentables exactement ;
+- six raccourcis configurables ;
+- SkyUI MCM facultatif pour le remapping ;
+- compatibilité historique validée avec Skyrim Souls RE et MessageBoxMenu non pausé ;
+- interface visible par le joueur en anglais.
 
-1. Both players connect through Skyrim Together Reborn.
-2. Target the other player's character and press the configured **Trade / Validate** key (default: T).
-3. The target receives an **Accept / Decline** MessageBox.
-4. Both players compose their offer in their personal inventory.
-5. Add or remove items and gold using the configured controls.
-6. Press **Trade / Validate** to review the offers.
-7. Both players receive the Ready / Modify and final Confirm / Modify prompts.
-8. After both confirmations, TradeTogether performs the automatic native transfer.
+## Environnement de référence
 
-Quest items are rejected. Item-only, gold-only, mixed item/gold trades and one-way gifts are supported.
+Derniers tests documentés :
+- Skyrim SE 1.6.1170 ;
+- SKSE 2.2.8 ;
+- Skyrim Together Reborn 1.8.4 ;
+- STRPM 0.11.6, branche inventory-service, pour le prochain test ;
+- CommonLibSSE-NG 3.5.2 observé lors du build du 1er novembre 2026 ;
+- Visual Studio 2026 / MSVC 14.51 observé.
 
-## v0.12.5 — exact altered-item transfer
+SkyUI est requis pour le MCM, pas pour la logique C++ principale. Les autres runtimes ne doivent pas être annoncés comme validés sans test explicite.
 
-v0.12.5 extends the STRPM trade protocol from `TTNET|v1|` to `TTNET|v2|` and carries an explicit per-stack instance descriptor with every offered item.
+## Installation
 
-The receiver rebuilds the incoming `ExtraDataList` before the giver's local inventory is debited. The current implementation preserves:
+Chaque joueur doit disposer de la même version de TradeTogether et d'une version compatible de STRPM.
 
-- smithing/tempering health;
-- custom item names;
-- static enchantments;
-- player-created dynamic enchantments by serializing their MagicEffect FormIDs, magnitude, area, duration and calculated effect cost;
-- enchantment maximum charge and current charge;
-- weapon poison and remaining poison count;
-- soul-gem soul level;
-- ownership/rank state;
-- cannot-wear state.
+Package attendu :
 
-Local-only inventory metadata such as equipped state, hotkeys and unique inventory IDs is intentionally not copied to the other player.
+~~~text
+Data/
+├── SKSE/Plugins/TradeTogether.dll
+├── SKSE/Plugins/TradeTogether.ini
+├── Scripts/TradeTogetherMCM.pex
+├── Scripts/TradeTogetherNative.pex
+└── TradeTogetherMCM.esp
+~~~
 
-If an offered stack contains an ExtraData type that TradeTogether cannot reproduce exactly, the item is rejected while composing/validating the offer rather than silently downgraded.
+TradeTogether n'ouvre aucun socket UDP propre et ne demande aucun port spécifique à ouvrir.
 
-Incoming instance data is reconstructed in memory first. Missing base forms, MagicEffects, enchantments, poisons or owners abort the exchange before the local offer is removed.
+## Utilisation
 
-This branch is development-only until the C++ build and two-client runtime matrix are validated.
+1. Connecter les deux joueurs au même serveur Skyrim Together Reborn.
+2. Viser le personnage de l'autre joueur.
+3. Appuyer sur Trade / Validate, par défaut T.
+4. L'autre joueur accepte ou refuse.
+5. Les deux joueurs composent leur offre dans leur inventaire.
+6. Ajouter ou retirer les objets avec les touches configurées.
+7. Ajouter ou retirer l'or ; Shift multiplie le pas par 10 et Ctrl par 100.
+8. Valider l'offre.
+9. Les deux joueurs passent Ready puis Confirm.
+10. STRPM exécute les transferts.
 
-## v0.11.1 — STR 1.8.4 transfer hotfix
+États attendus :
 
-STR 1.8.4 no longer reliably propagates inventory mutations made by moving items into the local remote-player proxy. v0.11.1 therefore stops using the STR proxy as the transfer destination.
+~~~text
+Prepared -> RemovingLocal -> Committing -> ApplyingRemote -> Complete
+~~~
 
-After both players confirm, each client now applies its own committed half of the exchange locally:
+Failed ou RolledBack sont des états terminaux d'erreur.
 
-- outgoing items/gold are removed from the local player;
-- incoming items/gold are added directly to the local player;
-- all incoming FormIDs are validated before any inventory mutation;
-- STRPM remains responsible for synchronized offers and double confirmation.
+## Configuration
 
-This restores normal item and gold delivery without depending on proxy inventory side effects.
+Fichier : Data\SKSE\Plugins\TradeTogether.ini
 
-## v0.11.0 — configurable controls and SkyUI MCM
-
-v0.11.0 moves all TradeTogether controls out of hard-coded input constants.
-
-The following actions are configurable:
-
-- Trade / Validate
-- Add selected item
-- Remove selected item
-- Add gold
-- Remove gold
-- Cancel trade
-
-Defaults remain:
-
-```text
-Trade / Validate     T
-Add selected item    Insert
-Remove selected item Delete
-Add gold             Numpad +
-Remove gold          Numpad -
-Cancel trade         Tab
-```
-
-Users without a numpad can map **Add Gold** and **Remove Gold** to normal keyboard keys.
-
-The current Shift/Ctrl amount modifiers are preserved:
-
-```text
-Shift + Gold key = x10
-Ctrl + Gold key  = x100
-```
-
-### INI storage
-
-Bindings are persisted in:
-
-```text
-Data\SKSE\Plugins\TradeTogether.ini
-```
-
-```ini
+~~~ini
 [Controls]
 TradeKey=20
 AddItemKey=210
@@ -112,132 +82,86 @@ RemoveItemKey=211
 GoldAddKey=78
 GoldRemoveKey=74
 CancelKey=15
-```
+~~~
 
-The values are DirectInput / SkyUI keymap scan codes.
+~~~text
+Trade / Validate     T
+Add selected item    Insert
+Remove selected item Delete
+Add gold             Numpad +
+Remove gold          Numpad -
+Cancel trade         Tab
+~~~
 
-### Runtime MCM bridge
+Le MCM permet de modifier les six touches à chaud. Le fallback Win32 Numpad +/- reste utilisé uniquement pour les valeurs numpad par défaut.
 
-The SKSE plugin exports a small Papyrus API through `TradeTogetherNative`.
+Voir docs/MCM_SETUP.md.
 
-When a key is changed in the MCM:
+## Compilation
 
-1. the new scan code is written to `TradeTogether.ini`;
-2. `InputEventSink` reloads the bindings immediately;
-3. no Skyrim restart or save reload is required.
+Prérequis : CMake 3.24+, Visual Studio/MSVC, vcpkg et CommonLibSSE-NG.
 
-A **Reset all key bindings** MCM action restores the original defaults.
-
-MCM Helper is not required. The menu uses SkyUI's normal `SKI_ConfigBase` API.
-
-Papyrus sources:
-
-```text
-Source\Scripts\TradeTogetherNative.psc
-Source\Scripts\TradeTogetherMCM.psc
-```
-
-Build/setup documentation:
-
-```text
-docs\MCM_SETUP.md
-```
-
-## Numpad compatibility
-
-The historical numpad + / - bindings need a special Win32 input path because SkyUI's InventoryMenu does not consistently expose those keys as normal `ButtonEvent`s.
-
-v0.11.0 keeps that proven fallback only when the gold actions are still mapped to their default numpad keys.
-
-If the user selects any other key in the MCM, TradeTogether uses the normal Skyrim/SKSE keyboard event stream instead.
-
-## Connected-player target validation
-
-TradeTogether uses STRPM's Proxy Resolver to map connected STR `ConnectionID`s to local Skyrim proxy FormIDs. Normal NPCs are rejected, while real STR proxies are sent through `TargetKind::kPlayer`.
-
-## Deferred STRPM receive path
-
-Incoming STRPM callbacks only copy messages into a preallocated queue. Parsing, logging and gameplay work happen afterwards outside the transport callback.
-
-## Skyrim Souls RE compatible MessageBoxes
-
-TradeTogether preserves native `MessageBoxData` defaults and does not force `MessageBoxMenu` pause flags.
-
-With Skyrim Souls RE, this configuration remains supported:
-
-```ini
-[UNPAUSED_MENUS]
-bMessageBoxMenu = true
-```
-
-TradeTogether hotkeys are suspended while `MessageBoxMenu` is open so an input intended for an unpaused MessageBox cannot also trigger a trade action in the background.
-
-The complete v0.10.0 trade flow was validated with Skyrim Souls RE and unpaused MessageBoxes.
-
-## Transfer model
-
-TradeTogether v0.12.5 keeps the local-authoritative debit/receipt model introduced by v0.11.1, but incoming altered stacks are now recreated with an explicit `ExtraDataList` instead of being reduced to their base FormID.
-
-Player-created enchantments are recreated locally through Skyrim's created-object manager from their serialized effects; raw dynamic FormIDs are never copied between clients.
-
-## STR Plugin Messaging transport
-
-Channel:
-
-```text
-tradetogether.offer.v1
-```
-
-Messages use reliable + ordered delivery.
-
-## Diagnostics
-
-Log:
-
-```text
-Documents/My Games/Skyrim Special Edition/SKSE/TradeTogether.log
-```
-
-Expected v0.12.5 startup entries include:
-
-```text
-TradeTogether v0.12.5-strpm loading
-TradeTogether Papyrus MCM bridge registered
-TradeTogether controls loaded: trade=... add=... remove=... goldAdd=... goldRemove=... cancel=...
-TradeTogether STRPM deferred receive dispatcher started
-TradeTogether v0.12.5-strpm ready ... network=ready
-```
-
-Changing a key through the MCM should log:
-
-```text
-MCM key mapping updated: action=GoldAdd key=0x...
-TradeTogether controls loaded: ...
-```
-
-## Current status
-
-`v0.12.5-strpm` is under development on the `instance-transfer` branch. It builds on the runtime-validated v0.11.1 local transfer model and adds exact per-stack instance serialization/reconstruction. It must compile and pass the altered-item two-client regression matrix before merging to `main` or publishing.
-
-The existing v0.10.0 STR trade flow and Skyrim Souls RE compatibility remain the validated gameplay baseline carried forward by this release.
-
-## Build
-
-C++ plugin:
-
-```powershell
+~~~powershell
 .\build_release.bat
-```
+~~~
 
-MCM scripts:
+Le script synchronise la baseline vcpkg, configure CMake, compile en Release, copie la DLL, vérifie son marqueur de version puis crée l'archive.
 
-```powershell
+Archive attendue :
+
+~~~text
+dist/TradeTogether-0.14.0.zip
+~~~
+
+MCM :
+
+~~~bat
 set "SKYUI_SOURCE=C:\path\to\SkyUI\scripts\source"
 .\build_mcm.bat
-```
+~~~
 
-Expected archive name:
+## Architecture résumée
 
-```text
-dist/TradeTogether-0.12.5.zip
-```
+~~~mermaid
+flowchart LR
+    Input[Input / MCM] --> Trade[Trade state machine]
+    Trade --> Offer[TTNET v2 offer protocol]
+    Offer --> Transport[StrMessagingTransport]
+    Transport --> STRPM[STR Plugin Messaging API]
+    STRPM --> Peer[Remote TradeTogether]
+    Trade --> Auto[AutoTransfer]
+    Auto --> Snapshot[STRPM inventory snapshot]
+    Snapshot --> Match[InstanceData exact matching]
+    Match --> Bridge[STRPM Inventory Bridge]
+    Bridge --> RemoteInventory[Remote owner inventory]
+~~~
+
+Voir docs/ARCHITECTURE.md.
+
+## Journalisation
+
+TradeTogether :
+Documents\My Games\Skyrim Special Edition\SKSE\TradeTogether.log
+
+Inventory Bridge :
+Data\SKSE\Plugins\STRPluginMessagingBridge.log
+
+Lors d'un bug, distinguer la validation d'offre, le démarrage de transfer et l'application distante à partir des états journalisés.
+
+## Documentation
+
+- docs/INDEX.md : navigation ;
+- docs/STATUS.md : état actuel ;
+- docs/HANDOVER.md : reprise immédiate ;
+- docs/MEMORY.md : mémoire persistante ;
+- docs/ARCHITECTURE.md : architecture ;
+- docs/DECISIONS.md : décisions ;
+- docs/ROADMAP.md : feuille de route ;
+- docs/KNOWN_ISSUES.md : problèmes connus ;
+- docs/REQUIREMENTS.md : exigences ;
+- docs/CONVENTIONS.md : conventions ;
+- docs/DEVELOPMENT.md : environnement et procédures ;
+- docs/TESTING.md : stratégie et matrice de tests ;
+- CHANGELOG.md : historique fiable reconstitué.
+
+Pour toute intervention automatisée, commencer par AGENTS.md.

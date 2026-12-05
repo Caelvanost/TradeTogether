@@ -20,7 +20,7 @@ if (-not $ascii.Contains($expectedMarker)) {
     throw "Release DLL validation failed. Expected marker '$expectedMarker' was not found in: $DllPath"
 }
 
-if ($ExpectedVersion.EndsWith("-strpm") -and $ascii.Contains("Trade UDP started")) {
+if ($ExpectedVersion -match "-strpm(?:-|$)" -and $ascii.Contains("Trade UDP started")) {
     throw "Release DLL validation failed. STRPM build unexpectedly contains the active UDP transport marker."
 }
 
