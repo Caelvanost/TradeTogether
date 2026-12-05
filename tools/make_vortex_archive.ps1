@@ -27,7 +27,7 @@ $distDir = Join-Path $ProjectRoot "dist"
 
 # Keep the internal build marker (for example 0.12.5-strpm) for DLL
 # verification, but expose a clean public archive name.
-$publicVersion = $Version -replace '-strpm(?:-inventory)?
+$publicVersion = $Version -replace '-strpm(?:-inventory)?$', ''
 $archivePath = Join-Path $distDir ("TradeTogether-{0}.zip" -f $publicVersion)
 $verifyScript = Join-Path $PSScriptRoot "verify_release_dll.ps1"
 
