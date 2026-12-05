@@ -29,3 +29,12 @@ vcpkg_installed/
 *.user
 Desktop.ini
 Thumbs.db
+
+# Local AI assistants / authentication / secrets
+.codex/
+.chatgpt/
+.env
+.env.local
+*.secrets
+credentials.local.*
+auth.local.*
